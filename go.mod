@@ -1,6 +1,6 @@
 module daily-news-feed
 
-go 1.22.2
+go 1.27.1
 
 require (
 	github.com/gogo/protobuf v1.3.2

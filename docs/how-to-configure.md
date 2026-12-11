@@ -64,9 +64,11 @@ categories:
       baicAuth:
         username: <string>
         password: <string>
+    # Slack app bot token (xoxb-...) with the chat:write scope, app invited to the channel
     slack:
       enabled: <boolean>
-      webhookUrl: <string>
+      channel: <string> # channel ID, e.g. C0123456789
+      botToken: <string>
     feeds: [list of key value> | default = []]
 ```
 
@@ -75,6 +77,21 @@ categories:
 ```yaml
 name: <string>
 url: <url>
+```
+
+#### feedConfig and housekeeping
+
+```yaml
+feedConfig:
+  # Posts older than this are skipped on fetch and pruned from the backend every run
+  maxAgeInDays: <int> | default = 30
+
+housekeeping:
+  # Delete stored posts whose link starts with linkPrefix.
+  # Also remove the feed from categories, or its posts return and notify again.
+  removePosts:
+    - name: <string> # label for logs
+      linkPrefix: <url>
 ```
 
 # Example config
@@ -100,7 +117,8 @@ categories:
         password: ${GRAFANA_CLOUD_METRIC_TOKEN}
     slack:
       enabled: true
-      webhookUrl: ${SLACK_WEBHOOK_URL}
+      channel: ${SLACK_CHANNEL_ID}
+      botToken: ${SLACK_BOT_TOKEN}
     feeds:
       - name: Kubernetes Blog
         url: https://kubernetes.io/feed.xml

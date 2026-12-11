@@ -11,15 +11,20 @@ import (
 	"daily-news-feed/pkg/util"
 )
 
-func sendSlackMessage(webhookURL string, title string, url string) error {
+const slackPostMessageURL = "https://slack.com/api/chat.postMessage"
+
+// sendSlackMessage posts to a channel through a Slack app bot token (needs the chat:write scope).
+func sendSlackMessage(botToken string, channel string, title string, url string) error {
 	logger := util.Logger()
-	if webhookURL == "" {
-		logger.Error("Slack webhook URL is not set")
+	if botToken == "" || channel == "" {
+		logger.Error("Slack bot token or channel is not set")
 		return nil
 	}
 
-	message := fmt.Sprintf("%s\n%s", title, url)
-	payload := map[string]string{"text": message}
+	payload := map[string]string{
+		"channel": channel,
+		"text":    fmt.Sprintf("%s\n%s", title, url),
+	}
 
 	jsonStr, err := json.Marshal(payload)
 	if err != nil {
@@ -27,12 +32,13 @@ func sendSlackMessage(webhookURL string, title string, url string) error {
 		return err
 	}
 
-	req, err := http.NewRequest(http.MethodPost, webhookURL, bytes.NewBuffer(jsonStr))
+	req, err := http.NewRequest(http.MethodPost, slackPostMessageURL, bytes.NewBuffer(jsonStr))
 	if err != nil {
 		logger.Errorf("Failed to create request: %v", err)
 		return err
 	}
-	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Content-Type", "application/json; charset=utf-8")
+	req.Header.Set("Authorization", "Bearer "+botToken)
 
 	client := http.Client{
 		Timeout: 5 * time.Second,
@@ -45,10 +51,24 @@ func sendSlackMessage(webhookURL string, title string, url string) error {
 	}
 	defer res.Body.Close()
 
+	body, _ := io.ReadAll(res.Body)
 	if res.StatusCode != http.StatusOK {
-		body, _ := io.ReadAll(res.Body)
 		logger.Errorf("Unexpected status code %d: %s", res.StatusCode, body)
+		return fmt.Errorf("slack returned status %d", res.StatusCode)
+	}
+
+	// Slack answers 200 even on failure; the verdict is in the body.
+	var result struct {
+		OK    bool   `json:"ok"`
+		Error string `json:"error"`
+	}
+	if err := json.Unmarshal(body, &result); err != nil {
+		logger.Errorf("Failed to parse Slack response: %v", err)
 		return err
+	}
+	if !result.OK {
+		logger.Errorf("Slack API error: %s", result.Error)
+		return fmt.Errorf("slack api error: %s", result.Error)
 	}
 
 	logger.Debugf("Message sent to Slack successfully: %s", title)

@@ -1,0 +1,63 @@
+---
+# Copy to ./config.yaml (git-ignored) and edit. ${VAR} values come from environment variables.
+positionConfig:
+  # Supported types: filesystem, sqlite
+  backend: filesystem
+
+  filesystem:
+    path: position.yaml
+
+  # sqlite:
+  #   path: position.db
+
+feedConfig:
+  # Posts older than this are not fetched and are pruned from the backend on every run
+  maxAgeInDays: 30
+
+housekeeping:
+  # Delete stored posts whose link starts with linkPrefix. Remove the feed from
+  # `categories` too, or its posts come back (and notify again) on the next run.
+  removePosts: []
+  # removePosts:
+  #   - name: Slack Engineering Blog
+  #     linkPrefix: https://slack.engineering/
+
+categories:
+  technology:
+    telegram:
+      enabled: true
+      chatId: ${TELEGRAM_TECHNOLOGY_CHAT_ID}
+      botToken: ${TELEGRAM_BOT_TOKEN}
+
+    # Slack app bot token (xoxb-...) with chat:write scope, app invited to the channel
+    # slack:
+    #   enabled: true
+    #   channel: ${SLACK_CHANNEL_ID}
+    #   botToken: ${SLACK_BOT_TOKEN}
+
+    # Grafana Cloud Prometheus remote write
+    # prometheus:
+    #   enabled: true
+    #   url: ${GRAFANA_CLOUD_METRIC_ENDPOINT}
+    #   baicAuth: # sic, key is spelled this way in the code
+    #     username: ${GRAFANA_CLOUD_METRIC_USER}
+    #     password: ${GRAFANA_CLOUD_METRIC_TOKEN}
+
+    feeds:
+      - name: Kubernetes Blog
+        url: https://kubernetes.io/feed.xml
+      - name: Grafana Blog
+        url: https://grafana.com/blog/news.xml
+      - name: Prometheus Blog
+        url: https://prometheus.io/blog/feed.xml
+      - name: GitHub Engineering Blog
+        url: https://github.blog/engineering.atom
+
+  example:
+    telegram:
+      enabled: true
+      chatId: ${TELEGRAM_SELF_IMPROVEMENT_CHAT_ID}
+      botToken: ${TELEGRAM_BOT_TOKEN}
+    feeds:
+      - name: Example Substack
+        url: https://example.substack.com/feed

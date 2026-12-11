@@ -3,6 +3,7 @@ package backend
 import (
 	"os"
 	"strconv"
+	"strings"
 
 	"gopkg.in/yaml.v3"
 
@@ -41,6 +42,50 @@ func verifyYaml(filename string) (*FSPositionData, error) {
 	}
 
 	return &fsPositionData, nil
+}
+
+// FsCleanup drops positions published before cutoff (unix seconds) or whose
+// link starts with one of linkPrefixes. Returns the number removed.
+func FsCleanup(filename string, cutoff int64, linkPrefixes []string) (int, error) {
+	logger := util.Logger()
+	positionConfig, err := verifyYaml(filename)
+	if err != nil {
+		return 0, err
+	}
+
+	kept := make([]FSData, 0, len(positionConfig.Positions))
+	for _, p := range positionConfig.Positions {
+		if p.PubDate < cutoff || hasAnyPrefix(p.Link, linkPrefixes) {
+			continue
+		}
+		kept = append(kept, p)
+	}
+
+	removed := len(positionConfig.Positions) - len(kept)
+	if removed == 0 {
+		return 0, nil
+	}
+
+	positionConfig.Positions = kept
+	out, err := yaml.Marshal(positionConfig)
+	if err != nil {
+		logger.Errorf("Failed to marshal YAML: %v", err)
+		return 0, err
+	}
+	if err := os.WriteFile(filename, out, 0644); err != nil {
+		logger.Errorf("Failed to write YAML file: %v", err)
+		return 0, err
+	}
+	return removed, nil
+}
+
+func hasAnyPrefix(s string, prefixes []string) bool {
+	for _, p := range prefixes {
+		if strings.HasPrefix(s, p) {
+			return true
+		}
+	}
+	return false
 }
 
 func FsDataWriting(filename string, name string, link string, pubDate string) (bool, error) {

@@ -2,12 +2,15 @@
 
 This is small application designed to keep me informed about the latest news and events for those interested domains.
 
+Each run reads RSS/Atom feeds, sends every new post to your channels (Telegram, Slack, Grafana Cloud), and remembers what it already sent. It runs once and exits, so schedule it (cron, GitHub Actions every hour, etc.).
+
 ## What this small application can do
 
 - Define news by category (e.g technology, daily news, view from experity)
-- Define retention for each category
-  - [ ] Global Retention
+- Define retention
+  - [x] Global Retention (`feedConfig.maxAgeInDays`, default 30 days)
   - [ ] Category Retention
+- Housekeeping: drop stored posts of a removed feed (`housekeeping.removePosts`)
 - Support different backend (e.g file system, sqlite, mysql, postgres)
   - [x] File System
   - [x] Sqlite
@@ -18,10 +21,56 @@ This is small application designed to keep me informed about the latest news and
   - Grafana Cloud:
     - [x] Support receiver to remote write metrics to Prometheus
     - [x] Visualize to dashboard
-  - [x] Slack Incoming Webhook
+  - [x] Slack App (bot token, `chat.postMessage`)
+
+## Quick start
+
+Requires Go 1.27+.
+
+1. Create your config from the example. `config.yaml` is git-ignored, so secrets and your feed list stay local.
+
+   ```bash
+   cp examples/config.example.yaml config.yaml
+   ```
+
+2. Edit `config.yaml`: pick a backend, add categories, feeds, and channels. Secrets use `${VAR}` and are read from environment variables.
+
+3. Export the variables your config references, then run from the directory that holds `config.yaml`:
+
+   ```bash
+   export TELEGRAM_BOT_TOKEN=...
+   export TELEGRAM_TECHNOLOGY_CHAT_ID=...
+   go run .
+   ```
+
+   Or build a binary:
+
+   ```bash
+   make build app=daily-news-feed
+   ./daily-news-feed
+   ```
+
+The first run sends every post inside the retention window, so expect a burst of messages. Later runs send only new posts.
+
+## How it behaves
+
+- **Dedup:** a post is identified by its link. The backend (`position.yaml` or sqlite file) stores sent posts, so keep that file between runs. With GitHub Actions, persist it through cache or artifact, otherwise every run re-sends everything.
+- **Retention:** posts older than `feedConfig.maxAgeInDays` are ignored on fetch and pruned from the backend at the start of each run.
+- **Remove a feed's posts:** delete the feed from `categories`, and add a rule so its stored posts are cleaned up. Without the first step the posts come back and notify again.
+
+  ```yaml
+  housekeeping:
+    removePosts:
+      - name: Slack Engineering Blog
+        linkPrefix: https://slack.engineering/
+  ```
+
+  Delete the rule after one run.
+- **Failures:** a feed that fails to load is logged and skipped. The other feeds still run.
 
 ## Get started
 
+- [Example config](examples/config.example.yaml)
 - [How to configure](docs/how-to-configure.md)
 - [How to create Telegram group and grant access to bot](docs/telegram.md)
 - [How to push metrics to Grafana Cloud](docs/grafana-cloud.md)

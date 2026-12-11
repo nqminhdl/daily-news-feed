@@ -11,6 +11,7 @@ import (
 type Config struct {
 	Categories     map[string]Category `yaml:"categories"`
 	FeedConfig     FeedConfig          `yaml:"feedConfig"`
+	Housekeeping   Housekeeping        `yaml:"housekeeping"`
 	PositionConfig struct {
 		Backend    string `yaml:"backend"`
 		Filesystem struct {
@@ -45,6 +46,17 @@ type Config struct {
 	} `yaml:"positionConfig"`
 }
 
+// Housekeeping holds one-off cleanup rules applied to stored positions on every run.
+type Housekeeping struct {
+	RemovePosts []RemovePosts `yaml:"removePosts"`
+}
+
+// RemovePosts deletes every stored position whose link starts with LinkPrefix.
+type RemovePosts struct {
+	Name       string `yaml:"name"` // label for logs only
+	LinkPrefix string `yaml:"linkPrefix"`
+}
+
 type FeedConfig struct {
 	MaxAgeInDays int `yaml:"maxAgeInDays"` // Maximum age of feed items to fetch in days, defaults to 30 if not specified
 }
@@ -64,8 +76,9 @@ type Category struct {
 		} `yaml:"baicAuth"`
 	} `yaml:"prometheus"`
 	Slack struct {
-		Enabled       bool   `yaml:"enabled"`
-		WebhookUrlUrl string `yaml:"webhookUrl"`
+		Enabled  bool   `yaml:"enabled"`
+		Channel  string `yaml:"channel"` // channel ID (C0123456789) or name
+		BotToken string `yaml:"botToken"`
 	} `yaml:"slack"`
 	Feed []Feed `yaml:"feeds"`
 }

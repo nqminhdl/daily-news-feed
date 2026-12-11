@@ -34,7 +34,8 @@ func SendNotification(config *config.Category, category string, title string, li
 	if config.Slack.Enabled {
 		logger.Debugf("Slack is enabled, sending %s.\n", link)
 		sendSlackMessage(
-			config.Slack.WebhookUrlUrl,
+			config.Slack.BotToken,
+			config.Slack.Channel,
 			title,
 			link,
 		)

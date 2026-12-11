@@ -28,6 +28,8 @@ func FeedHandler() {
 	}
 	cutoffTime := time.Now().AddDate(0, 0, -maxAge)
 
+	housekeep(backendConfig.Backend, backendConfig.Filesystem.Path, backendConfig.Sqlite.Path, cutoffTime, cfg.Housekeeping)
+
 	for name, config := range categories {
 		for _, feed := range config.Feed {
 			logger.Infof("Parsing feed - Category: %s, Feed: %s", name, feed.Name)
@@ -61,6 +63,40 @@ func FeedHandler() {
 			}
 		}
 	}
+}
+
+// housekeep prunes stored positions older than cutoff and positions matching
+// housekeeping.removePosts. Failures are logged, never fatal.
+func housekeep(backendType, fsPath, sqlitePath string, cutoff time.Time, hk config.Housekeeping) {
+	logger := util.Logger()
+
+	var prefixes []string
+	for _, r := range hk.RemovePosts {
+		if r.LinkPrefix == "" { // empty prefix would match every position
+			logger.Errorf("housekeeping.removePosts %q has empty linkPrefix, skipping", r.Name)
+			continue
+		}
+		prefixes = append(prefixes, r.LinkPrefix)
+	}
+
+	var removed int64
+	var err error
+	switch backendType {
+	case "filesystem":
+		var n int
+		n, err = backend.FsCleanup(fsPath, cutoff.Unix(), prefixes)
+		removed = int64(n)
+	case "sqlite":
+		removed, err = backend.SQLiteCleanup(sqlitePath, cutoff.Unix(), prefixes)
+	default:
+		logger.Errorf("unsupported backend type: %s", backendType)
+		return
+	}
+	if err != nil {
+		logger.Errorf("Housekeeping failed: %v", err)
+		return
+	}
+	logger.Infof("Housekeeping removed %d positions", removed)
 }
 
 // getPubDate returns the publication date as a Unix timestamp string
