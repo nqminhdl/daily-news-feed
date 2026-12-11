@@ -9,6 +9,9 @@ import (
 	"daily-news-feed/pkg/util"
 )
 
+// telegramDelay spaces out calls to avoid 429 errors from Telegram.
+var telegramDelay = 2 * time.Second
+
 func sendTelegramMessage(botToken string, chatId string, url string) error {
 	logger := util.Logger()
 	if botToken == "" {
@@ -44,12 +47,11 @@ func sendTelegramMessage(botToken string, chatId string, url string) error {
 	}
 	defer response.Body.Close()
 
-	// Sleep 2 seconds to avoid 429 error from Telegram
-	time.Sleep(2 * time.Second)
+	time.Sleep(telegramDelay)
 
 	if response.StatusCode != http.StatusOK {
 		logger.Errorf("Unexpected status code: %d", response.StatusCode)
-		return err
+		return fmt.Errorf("telegram returned status %d", response.StatusCode)
 	}
 
 	logger.Debugf("Message sent to Telegram successfully: %s", url)
