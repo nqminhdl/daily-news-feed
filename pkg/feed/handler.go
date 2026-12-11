@@ -12,12 +12,18 @@ import (
 	"daily-news-feed/pkg/util"
 )
 
+// notifyFunc delivers one new post to a category's channels.
+type notifyFunc func(c *config.Category, category, title, link, pubDate string)
+
 func FeedHandler() {
+	run(config.ReadConfig(), receiver.SendNotification)
+}
+
+func run(cfg config.Config, notify notifyFunc) {
 	logger := util.Logger()
 	fp := gofeed.NewParser()
 	fp.UserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/58.0.3029.110 Safari/537.3"
 
-	cfg := config.ReadConfig()
 	categories := cfg.Categories
 	backendConfig := cfg.PositionConfig
 
@@ -30,8 +36,8 @@ func FeedHandler() {
 
 	housekeep(backendConfig.Backend, backendConfig.Filesystem.Path, backendConfig.Sqlite.Path, cutoffTime, cfg.Housekeeping)
 
-	for name, config := range categories {
-		for _, feed := range config.Feed {
+	for name, category := range categories {
+		for _, feed := range category.Feed {
 			logger.Infof("Parsing feed - Category: %s, Feed: %s", name, feed.Name)
 
 			parsedURL, err := fp.ParseURL(feed.URL)
@@ -58,7 +64,7 @@ func FeedHandler() {
 
 				// Only send notification for new items
 				if !exists {
-					receiver.SendNotification(&config, name, item.Title, item.Link, pubDate)
+					notify(&category, name, item.Title, item.Link, pubDate)
 				}
 			}
 		}
