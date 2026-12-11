@@ -33,7 +33,7 @@ To specify a default value, use `${VAR}`.
 #### positionConfig
 
 ```yaml
-# Backend storage to use. Supported backends are: filesystem, sqlite
+# Backend storage to use. Supported backends are: filesystem, sqlite, redis
 positionConfig:
   backend: <string>
 
@@ -45,6 +45,16 @@ positionConfig:
   sqlite:
     path: <filepath>
     database: <string>
+
+  # Posts are kept in one sorted set, key daily-news-feed:positions
+  redis:
+    host: <string> | default = localhost
+    port: <string> | default = "6379"
+    # Leave username and password out when the server has no auth.
+    # username is only for Redis 6+ ACL users, requirepass setups need only password.
+    username: <string>
+    password: <string>
+    database: <int> | default = 0
 ```
 
 #### categories

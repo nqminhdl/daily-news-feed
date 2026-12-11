@@ -12,38 +12,41 @@ type Config struct {
 	Categories     map[string]Category `yaml:"categories"`
 	FeedConfig     FeedConfig          `yaml:"feedConfig"`
 	Housekeeping   Housekeeping        `yaml:"housekeeping"`
-	PositionConfig struct {
-		Backend    string `yaml:"backend"`
-		Filesystem struct {
-			Path string `yaml:"path"`
-		} `yaml:"filesystem"`
-		Sqlite struct {
-			Path     string `yaml:"path"`
-			Database string `yaml:"database"`
-		} `yaml:"sqlite"`
-		MySQl struct {
-			Host     string `yaml:"host"`
-			Port     string `yaml:"port"`
-			Username string `yaml:"username"`
-			Password string `yaml:"password"`
-			Database string `yaml:"database"`
-		} `yaml:"mysql"`
-		PostgreSQL struct {
-			Host     string `yaml:"host"`
-			Port     string `yaml:"port"`
-			Username string `yaml:"username"`
-			Password string `yaml:"password"`
-			Database string `yaml:"database"`
-		} `yaml:"postgresql"`
-		Redis struct {
-			Enabled  bool   `yaml:"enabled"`
-			Host     string `yaml:"host"`
-			Port     string `yaml:"port"`
-			Username string `yaml:"username"`
-			Password string `yaml:"password"`
-			Database string `yaml:"database"`
-		} `yaml:"redis"`
-	} `yaml:"positionConfig"`
+	PositionConfig PositionConfig      `yaml:"positionConfig"`
+}
+
+// PositionConfig selects where already-sent posts are remembered.
+type PositionConfig struct {
+	Backend    string `yaml:"backend"` // filesystem, sqlite or redis
+	Filesystem struct {
+		Path string `yaml:"path"`
+	} `yaml:"filesystem"`
+	Sqlite struct {
+		Path     string `yaml:"path"`
+		Database string `yaml:"database"`
+	} `yaml:"sqlite"`
+	Redis Redis `yaml:"redis"`
+}
+
+// Redis connection settings. Host defaults to localhost and Port to 6379.
+type Redis struct {
+	Host     string `yaml:"host"`
+	Port     string `yaml:"port"`
+	Username string `yaml:"username"`
+	Password string `yaml:"password"`
+	Database int    `yaml:"database"` // Redis DB number, default 0
+}
+
+// Addr returns host:port with defaults applied.
+func (r Redis) Addr() string {
+	host, port := r.Host, r.Port
+	if host == "" {
+		host = "localhost"
+	}
+	if port == "" {
+		port = "6379"
+	}
+	return host + ":" + port
 }
 
 // Housekeeping holds one-off cleanup rules applied to stored positions on every run.

@@ -10,6 +10,14 @@ positionConfig:
   # sqlite:
   #   path: position.db
 
+  # redis:
+  #   host: ${REDIS_HOST}      # default localhost
+  #   port: "6379"             # default 6379
+  #   # Leave username and password out when the server has no auth
+  #   username: ${REDIS_USERNAME}
+  #   password: ${REDIS_PASSWORD}
+  #   database: 0              # Redis DB number
+
 feedConfig:
   # Posts older than this are not fetched and are pruned from the backend on every run
   maxAgeInDays: 30

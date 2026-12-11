@@ -34,7 +34,7 @@ func run(cfg config.Config, notify notifyFunc) {
 	}
 	cutoffTime := time.Now().AddDate(0, 0, -maxAge)
 
-	housekeep(backendConfig.Backend, backendConfig.Filesystem.Path, backendConfig.Sqlite.Path, cutoffTime, cfg.Housekeeping)
+	housekeep(backendConfig, cutoffTime, cfg.Housekeeping)
 
 	for name, category := range categories {
 		for _, feed := range category.Feed {
@@ -56,7 +56,7 @@ func run(cfg config.Config, notify notifyFunc) {
 				logger.Debugf("Processing item: %s", item.Title)
 				pubDate := getPubDate(item)
 
-				exists, err := storeBackend(backendConfig.Backend, item.Title, item.Link, pubDate, backendConfig.Filesystem.Path, backendConfig.Sqlite.Path)
+				exists, err := storeBackend(backendConfig, item.Title, item.Link, pubDate)
 				if err != nil {
 					logger.Errorf("Failed to store item %s: %v", item.Title, err)
 					continue
@@ -73,7 +73,7 @@ func run(cfg config.Config, notify notifyFunc) {
 
 // housekeep prunes stored positions older than cutoff and positions matching
 // housekeeping.removePosts. Failures are logged, never fatal.
-func housekeep(backendType, fsPath, sqlitePath string, cutoff time.Time, hk config.Housekeeping) {
+func housekeep(pc config.PositionConfig, cutoff time.Time, hk config.Housekeeping) {
 	logger := util.Logger()
 
 	var prefixes []string
@@ -87,15 +87,17 @@ func housekeep(backendType, fsPath, sqlitePath string, cutoff time.Time, hk conf
 
 	var removed int64
 	var err error
-	switch backendType {
+	switch pc.Backend {
 	case "filesystem":
 		var n int
-		n, err = backend.FsCleanup(fsPath, cutoff.Unix(), prefixes)
+		n, err = backend.FsCleanup(pc.Filesystem.Path, cutoff.Unix(), prefixes)
 		removed = int64(n)
 	case "sqlite":
-		removed, err = backend.SQLiteCleanup(sqlitePath, cutoff.Unix(), prefixes)
+		removed, err = backend.SQLiteCleanup(pc.Sqlite.Path, cutoff.Unix(), prefixes)
+	case "redis":
+		removed, err = backend.RedisCleanup(pc.Redis, cutoff.Unix(), prefixes)
 	default:
-		logger.Errorf("unsupported backend type: %s", backendType)
+		logger.Errorf("unsupported backend type: %s", pc.Backend)
 		return
 	}
 	if err != nil {
@@ -114,15 +116,17 @@ func getPubDate(item *gofeed.Item) string {
 }
 
 // storeBackend stores an item in the configured backend
-func storeBackend(backendType, title, link, pubDate, fsPath, sqlitePath string) (bool, error) {
+func storeBackend(pc config.PositionConfig, title, link, pubDate string) (bool, error) {
 	logger := util.Logger()
-	switch backendType {
+	switch pc.Backend {
 	case "filesystem":
-		return backend.FsDataWriting(fsPath, title, link, pubDate)
+		return backend.FsDataWriting(pc.Filesystem.Path, title, link, pubDate)
 	case "sqlite":
-		return backend.SQLiteWriting(sqlitePath, title, link, pubDate)
+		return backend.SQLiteWriting(pc.Sqlite.Path, title, link, pubDate)
+	case "redis":
+		return backend.RedisWriting(pc.Redis, link, pubDate)
 	default:
-		logger.Errorf("unsupported backend type: %s", backendType)
+		logger.Errorf("unsupported backend type: %s", pc.Backend)
 		return false, nil
 	}
 }

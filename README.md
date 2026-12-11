@@ -11,9 +11,10 @@ Each run reads RSS/Atom feeds, sends every new post to your channels (Telegram, 
   - [x] Global Retention (`feedConfig.maxAgeInDays`, default 30 days)
   - [ ] Category Retention
 - Housekeeping: drop stored posts of a removed feed (`housekeeping.removePosts`)
-- Support different backend (e.g file system, sqlite, mysql, postgres)
+- Support different backend
   - [x] File System
   - [x] Sqlite
+  - [x] Redis
 - Receiving channels
   - Telgram:
     - [x] Support hide secret Telegram bot token and Channel ID
@@ -67,6 +68,21 @@ The first run sends every post inside the retention window, so expect a burst of
 
   Delete the rule after one run.
 - **Failures:** a feed that fails to load is logged and skipped. The other feeds still run.
+
+## Deletion support
+
+Housekeeping (retention and `removePosts`) only cleans the backend, which is the app's own record of sent posts. It never recalls anything already delivered.
+
+| Where | Deletes old or removed posts? | Notes |
+| --- | --- | --- |
+| Backend: File System | Yes | Rewrites `position.yaml` without the removed posts. |
+| Backend: Sqlite | Yes | Deletes the matching rows. |
+| Backend: Redis | Yes | Removes the matching members from one sorted set (`daily-news-feed:positions`). |
+| Telegram | No | Sent messages stay in the chat. Delete them in Telegram. |
+| Slack | No | Sent messages stay in the channel. Delete them in Slack. |
+| Grafana Cloud (Prometheus) | No | The app only remote writes. It does not call any delete API. Old series age out with your stack's retention. To hide a removed feed, filter by `url` in the dashboard. |
+
+Deleting from the backend is safe on its own. If the feed is still in `categories`, its posts return and notify again on the next run.
 
 ## Get started
 

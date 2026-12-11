@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alicebob/miniredis/v2"
 	"github.com/mmcdole/gofeed"
 
 	"daily-news-feed/pkg/backend"
@@ -47,7 +48,10 @@ func TestHousekeepFilesystem(t *testing.T) {
 		{Name: "slack", LinkPrefix: "https://slack.engineering/"},
 		{Name: "empty must be ignored", LinkPrefix: ""},
 	}}
-	housekeep("filesystem", path, "", now.AddDate(0, 0, -30), hk)
+	var pc config.PositionConfig
+	pc.Backend = "filesystem"
+	pc.Filesystem.Path = path
+	housekeep(pc, now.AddDate(0, 0, -30), hk)
 
 	// Only the recent keep.example post survives. Re-adding reports exists=true for it
 	// and exists=false for the removed ones.
@@ -155,5 +159,25 @@ func TestRunRemovedPostsNotifyAgainOnlyWhileFeedIsConfigured(t *testing.T) {
 	run(cfg, notify)
 	if n != 2 {
 		t.Fatalf("notifications = %d after feed removal, want 2", n)
+	}
+}
+
+func TestRunWithRedisBackend(t *testing.T) {
+	mr := miniredis.RunT(t)
+	srv := rssServer(t, map[string]time.Time{
+		"fresh": time.Now(),
+		"stale": time.Now().AddDate(0, 0, -40),
+	})
+	cfg, _ := testConfig(t, srv.URL+"/feed.xml")
+	cfg.PositionConfig.Backend = "redis"
+	cfg.PositionConfig.Redis = config.Redis{Host: mr.Host(), Port: mr.Port()}
+
+	var n int
+	notify := func(*config.Category, string, string, string, string) { n++ }
+
+	run(cfg, notify)
+	run(cfg, notify)
+	if n != 1 {
+		t.Fatalf("notifications = %d, want 1 (stale skipped, repeat deduped)", n)
 	}
 }
