@@ -48,6 +48,34 @@ func TestFsCleanup(t *testing.T) {
 	}
 }
 
+func TestFsDataWritingDedupAndValidation(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "position.yaml")
+
+	if exists, err := FsDataWriting(path, "t", "https://a.example/1", "1500"); err != nil || exists {
+		t.Fatalf("first write exists=%v err=%v", exists, err)
+	}
+	if exists, err := FsDataWriting(path, "t", "https://a.example/1", "1500"); err != nil || !exists {
+		t.Fatalf("second write exists=%v err=%v", exists, err)
+	}
+	if _, err := FsDataWriting(path, "t", "https://a.example/2", "not-a-number"); err == nil {
+		t.Fatal("want error for non-numeric pubDate")
+	}
+	data, _ := verifyYaml(path)
+	if len(data.Positions) != 1 {
+		t.Fatalf("positions = %+v", data.Positions)
+	}
+}
+
+func TestSQLiteWritingDedup(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "p.db")
+	if exists, err := SQLiteWriting(path, "t", "https://a.example/1", "1500"); err != nil || exists {
+		t.Fatalf("first write exists=%v err=%v", exists, err)
+	}
+	if exists, err := SQLiteWriting(path, "t", "https://a.example/1", "1500"); err != nil || !exists {
+		t.Fatalf("second write exists=%v err=%v", exists, err)
+	}
+}
+
 func TestSQLiteCleanup(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "p.db")
 	for _, s := range seeds {

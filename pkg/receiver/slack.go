@@ -11,7 +11,7 @@ import (
 	"daily-news-feed/pkg/util"
 )
 
-const slackPostMessageURL = "https://slack.com/api/chat.postMessage"
+var slackPostMessageURL = "https://slack.com/api/chat.postMessage"
 
 // sendSlackMessage posts to a channel through a Slack app bot token (needs the chat:write scope).
 func sendSlackMessage(botToken string, channel string, title string, url string) error {
