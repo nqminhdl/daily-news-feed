@@ -44,7 +44,7 @@ Requires Go 1.27+.
    go run .
    ```
 
-   Or build a binary:
+   Or build a binary (see [Build binary](#build-binary)):
 
    ```bash
    make build app=daily-news-feed
@@ -94,5 +94,16 @@ Deleting from the backend is safe on its own. If the feed is still in `categorie
 ## Build binary
 
 ```bash
-make build app=<app_name>
+make build app=<app_name> [os=<os>] [arch=<arch>]
 ```
+
+| Option | Default | Example |
+| --- | --- | --- |
+| `app` | `daily-news-feed` | `app=feed` |
+| `os` | the OS of your computer | `os=linux`, `os=darwin`, `os=windows` |
+| `arch` | the CPU of your computer | `arch=amd64`, `arch=arm64` |
+
+- With neither `os` nor `arch`, the output is `<app_name>`.
+- With either one, the output is `<app_name>-<os>-<arch>`, for example `make build os=linux arch=amd64` gives `daily-news-feed-linux-amd64`. Setting only `os` keeps your computer's CPU.
+- `make build-all` builds `darwin-arm64` and `linux-amd64`.
+- A build for another OS has no cgo, so use the filesystem or redis backend with it. Sqlite needs cgo.
